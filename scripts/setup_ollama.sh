@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-MODEL_NAME=${1:-"qwen2.5:0.5b"}
+MODEL_NAME=${1:-"hf.co/RavichandranJ/Dolphin3-Cyber-8B-GGUF:Q2_K"}
 
 echo "Installing Ollama..."
 curl -fsSL https://ollama.com/install.sh | sh
@@ -9,7 +9,7 @@ curl -fsSL https://ollama.com/install.sh | sh
 echo "Starting Ollama server in background..."
 # We run it in the background and log output to the logs directory.
 # Note: OLLAMA_MODELS is exported from GitHub Actions env.
-export OLLAMA_HOST=127.0.0.1:11434
+export OLLAMA_HOST=0.0.0.0:11434
 ollama serve > "$LOG_DIR/ollama_server.log" 2>&1 &
 
 echo "Waiting for Ollama to start..."

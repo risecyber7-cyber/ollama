@@ -5,7 +5,7 @@ on:
       model_name:
         description: 'Ollama model to pull and test (e.g., qwen2.5:0.5b)'
         required: true
-        default: 'qwen2.5:0.5b'
+        default: 'hf.co/RavichandranJ/Dolphin3-Cyber-8B-GGUF:Q2_K'
 
 env:
   WORKSPACE_DIR: ${{ github.workspace }}/env_workspace
@@ -47,6 +47,14 @@ jobs:
           ./scripts/setup.sh
         env:
           DEBIAN_FRONTEND: noninteractive
+
+      - name: Setup Tailscale & Wait for Login
+        run: |
+          chmod +x scripts/setup_tailscale.sh
+          ./scripts/setup_tailscale.sh
+        env:
+          TEMP_DIR: ${{ env.TEMP_DIR }}
+          LOG_DIR: ${{ env.LOG_DIR }}
 
       - name: Setup & Test Ollama
         run: |

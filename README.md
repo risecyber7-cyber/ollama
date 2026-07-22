@@ -8,7 +8,7 @@ This repository provides a complete, production-ready Debian/Ubuntu Linux enviro
 * **Ephemeral Environment**: Once the 6-hour job completes (or fails), the environment and its disks are completely destroyed.
 * **Storage Limitations**: Any generated data, models, or logs must be downloaded via GitHub Artifacts before the job completes. Caches and artifacts are not equivalent to persistent disk storage and are subject to expiration.
 * **Maximum Runtime**: The maximum possible runtime for a single GitHub Actions job is 360 minutes (6 hours). This workflow is designed to stay alive for precisely this limit, but it cannot exceed it.
-* **Network Exposure**: By default, the environment is isolated. Ollama runs locally on `127.0.0.1:11434`. Do NOT expose this port publicly without a secure tunneling mechanism (like Cloudflare Tunnels, Ngrok, or Tailscale), and never expose those service tokens/secrets in plaintext logs.
+* **Network Exposure**: By default, the environment runs Tailscale. During the workflow startup, it will pause and provide a Tailscale login link in the logs. Once you log in, Ollama binds to `0.0.0.0:11434`, making it securely accessible from your local machine over the Tailscale VPN.
 
 ## Repository Folder Structure
 
@@ -19,6 +19,7 @@ This repository provides a complete, production-ready Debian/Ubuntu Linux enviro
 │       └── main.yml        # The main GitHub Actions workflow
 ├── scripts
 │   ├── setup.sh            # Installs essential utilities and tools
+│   ├── setup_tailscale.sh  # Installs and connects Tailscale
 │   ├── setup_ollama.sh     # Installs Ollama, pulls the model, and runs inference
 │   └── monitor.sh          # Periodic health check script (CPU, RAM, Disk, etc.)
 └── README.md
@@ -46,8 +47,15 @@ This workflow uses the `workflow_dispatch` trigger, meaning it must be started m
 1. Go to the **Actions** tab in your repository.
 2. Click on **Linux Environment & Ollama Setup** in the left sidebar.
 3. Click the **Run workflow** dropdown button.
-4. (Optional) Provide a specific Ollama model to test in the `model_name` field (default is `qwen2.5:0.5b`).
+4. (Optional) Provide a specific Ollama model to test in the `model_name` field (default is `hf.co/RavichandranJ/Dolphin3-Cyber-8B-GGUF:Q2_K`).
 5. Click the green **Run workflow** button.
+
+## Connecting via Tailscale
+1. After starting the workflow, open the running job's logs.
+2. Click on the **Setup Tailscale & Wait for Login** step.
+3. You will see a login URL printed in the logs. Click it and authenticate with your Tailscale account.
+4. The workflow will resume, print the assigned IP, and then start Ollama.
+5. On your own computer (which must also be logged into Tailscale), you can now access Ollama at `http://<TAILSCALE_IP>:11434`.
 
 ## Accessing Logs and Artifacts
 
@@ -63,8 +71,8 @@ Ollama installation and testing are fully automated within the workflow (`script
 
 During the job:
 1. Ollama is downloaded and installed via the official install script.
-2. The service is started in the background on `127.0.0.1:11434`.
-3. The specified model is pulled (default: `qwen2.5:0.5b`).
+2. The service is started in the background on `0.0.0.0:11434` (accessible over Tailscale).
+3. The specified model is pulled (default: `hf.co/RavichandranJ/Dolphin3-Cyber-8B-GGUF:Q2_K`).
 4. A test inference request is sent to the local API via `curl` to verify it works.
 5. Output from this test is logged in the "Setup & Test Ollama" workflow step.
 
