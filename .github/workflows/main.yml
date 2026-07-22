@@ -1,0 +1,87 @@
+name: Linux Environment & Ollama Setup
+on:
+  workflow_dispatch:
+    inputs:
+      model_name:
+        description: 'Ollama model to pull and test (e.g., qwen2.5:0.5b)'
+        required: true
+        default: 'qwen2.5:0.5b'
+
+env:
+  WORKSPACE_DIR: ${{ github.workspace }}/env_workspace
+  OLLAMA_MODELS: ${{ github.workspace }}/env_workspace/models
+  LOG_DIR: ${{ github.workspace }}/env_workspace/logs
+  CONFIG_DIR: ${{ github.workspace }}/env_workspace/config
+  DATA_DIR: ${{ github.workspace }}/env_workspace/data
+  CACHE_DIR: ${{ github.workspace }}/env_workspace/cache
+  TEMP_DIR: ${{ github.workspace }}/env_workspace/temp
+  BACKUP_DIR: ${{ github.workspace }}/env_workspace/backups
+  APP_DIR: ${{ github.workspace }}/env_workspace/apps
+
+jobs:
+  run-environment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # GitHub Action max limit is 6 hours (360 minutes)
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CACHE_DIR }}
+          key: ${{ runner.os }}-env-cache-${{ hashFiles('**/setup.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-env-cache-
+
+      - name: Create Workspace Structure
+        run: |
+          mkdir -p $WORKSPACE_DIR
+          mkdir -p $OLLAMA_MODELS $LOG_DIR $CONFIG_DIR $DATA_DIR $CACHE_DIR $TEMP_DIR $BACKUP_DIR $APP_DIR
+          echo "Workspace structure created."
+
+      - name: Run Setup Script (Install Utilities)
+        run: |
+          chmod +x scripts/setup.sh
+          ./scripts/setup.sh
+        env:
+          DEBIAN_FRONTEND: noninteractive
+
+      - name: Setup & Test Ollama
+        run: |
+          chmod +x scripts/setup_ollama.sh
+          ./scripts/setup_ollama.sh ${{ github.event.inputs.model_name }}
+        env:
+          OLLAMA_MODELS: ${{ env.OLLAMA_MODELS }}
+
+      - name: Start Monitoring & Keep-Alive
+        # This will run for 350 minutes to keep the workflow alive up to the 6-hour limit.
+        # It logs health checks periodically.
+        run: |
+          chmod +x scripts/monitor.sh
+          ./scripts/monitor.sh > $LOG_DIR/system_health.log 2>&1 &
+          
+          # Keep-alive loop for 5.8 hours (348 minutes)
+          echo "Starting 348-minute keep-alive loop..."
+          for i in {1..348}; do
+            echo "Keep-alive: Minute $i / 348"
+            sleep 60
+          done
+          echo "Keep-alive finished. Proceeding to cleanup."
+
+      - name: Compress Workspace & Backup
+        if: always() # Run even if previous steps failed
+        run: |
+          echo "Compressing workspace..."
+          tar -czf $BACKUP_DIR/workspace-backup.tar.gz -C $WORKSPACE_DIR .
+          echo "Backup created at $BACKUP_DIR/workspace-backup.tar.gz"
+
+      - name: Upload Workspace Backup Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace-backup
+          path: ${{ env.BACKUP_DIR }}/workspace-backup.tar.gz
+          retention-days: 7
+          if-no-files-found: warn
